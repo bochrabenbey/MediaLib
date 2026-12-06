@@ -1,0 +1,141 @@
+﻿@inject MediaLibApi Api
+
+@if (info is not null)
+{
+    <div class="alert alert-success">@info</div>
+}
+@if (erreur is not null)
+{
+    <div class="alert alert-danger">@erreur</div>
+}
+
+@if (edition is not null)
+{
+    <h2 class="h5">@(editId is null ? "Nouvel auteur" : "Modifier l'auteur")</h2>
+
+    <EditForm Model="edition" OnValidSubmit="Enregistrer" class="col-lg-6">
+        <DataAnnotationsValidator />
+
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label class="form-label">Prénom</label>
+                <InputText class="form-control" @bind-Value="edition.Prenom" />
+                <ValidationMessage For="() => edition.Prenom" />
+            </div>
+            <div class="col-md-6 mb-3">
+                <label class="form-label">Nom</label>
+                <InputText class="form-control" @bind-Value="edition.Nom" />
+                <ValidationMessage For="() => edition.Nom" />
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Biographie</label>
+            <InputTextArea class="form-control" rows="4" @bind-Value="edition.Biographie" />
+            <ValidationMessage For="() => edition.Biographie" />
+        </div>
+
+        <button class="btn btn-primary" disabled="@enCours">Enregistrer</button>
+        <button type="button" class="btn btn-outline-secondary ms-2" @onclick="Annuler">Annuler</button>
+    </EditForm>
+}
+else
+{
+    <button class="btn btn-success mb-3" @onclick="Nouveau">+ Nouvel auteur</button>
+
+    @if (auteurs is null)
+    {
+        <p>Chargement…</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead><tr><th>Nom</th><th>Prénom</th><th>Biographie</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var a in auteurs)
+                {
+                    <tr>
+                        <td>@a.Nom</td>
+                        <td>@a.Prenom</td>
+                        <td class="text-muted">@Court(a.Biographie)</td>
+                        <td class="text-end text-nowrap">
+                            <button class="btn btn-sm btn-outline-primary" @onclick="() => Modifier(a)">Modifier</button>
+                            <button class="btn btn-sm btn-outline-danger" @onclick="() => aSupprimer = a">Supprimer</button>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+<ConfirmDialog Visible="@(aSupprimer is not null)"
+               Titre="Supprimer cet auteur ?"
+               Message="@($"{aSupprimer?.Prenom} {aSupprimer?.Nom} sera supprimé (refusé s'il a des livres).")"
+               OnConfirm="ConfirmerSuppression"
+               OnCancel="@(() => aSupprimer = null)" />
+
+@code {
+    private List<AuteurDto>? auteurs;
+    private AuteurEditDto? edition;
+    private int? editId;
+    private AuteurDto? aSupprimer;
+    private string? erreur, info;
+    private bool enCours;
+
+    protected override async Task OnInitializedAsync() => await Charger();
+
+    private async Task Charger()
+    {
+        var r = await Api.ListerAuteursAsync();
+        if (r.Ok) auteurs = r.Valeur; else erreur = r.Erreur;
+    }
+
+    private static string Court(string? s) =>
+        string.IsNullOrEmpty(s) ? "" : s.Length <= 60 ? s : s[..60] + "…";
+
+    private void Nouveau() { erreur = info = null; editId = null; edition = new AuteurEditDto(); }
+
+    private void Modifier(AuteurDto a)
+    {
+        erreur = info = null;
+        editId = a.Id;
+        edition = new AuteurEditDto { Nom = a.Nom, Prenom = a.Prenom, Biographie = a.Biographie };
+    }
+
+    private void Annuler() { edition = null; editId = null; erreur = null; }
+
+    private async Task Enregistrer()
+    {
+        enCours = true;
+        erreur = info = null;
+
+        var r = editId is null
+            ? await Api.CreerAuteurAsync(edition!)
+            : await Api.ModifierAuteurAsync(editId.Value, edition!);
+        enCours = false;
+
+        if (!r.Ok) { erreur = r.Erreur; return; }
+
+        info = editId is null ? "Auteur créé." : "Auteur modifié.";
+        edition = null;
+        editId = null;
+        await Charger();
+    }
+
+    private async Task ConfirmerSuppression()
+    {
+        var a = aSupprimer;
+        aSupprimer = null;
+        if (a is null) return;
+
+        erreur = info = null;
+        var r = await Api.SupprimerAuteurAsync(a.Id);
+        if (!r.Ok) { erreur = r.Erreur; return; }   // ex. 409 : auteur lié à des livres
+
+        info = $"{a.Prenom} {a.Nom} supprimé.";
+        await Charger();
+    }
+}

@@ -1,0 +1,24 @@
+﻿<div class="card book-card h-100">
+    <a href="livres/@Livre.Id"><BookCover Livre="Livre" /></a>
+
+    <div class="card-body">
+        <span class="tag">@Livre.CategorieLibelle</span>
+        <h3 class="book-title"><a href="livres/@Livre.Id">@Livre.Titre</a></h3>
+        <p class="book-author">@Livre.AuteurNomComplet · @Livre.AnneePublication</p>
+    </div>
+
+    <div class="card-footer">
+        @if (Livre.NombreDisponibles > 0)
+        {
+            <span class="dispo ok"><i class="bi bi-check-circle-fill"></i> Disponible (@Livre.NombreDisponibles/@Livre.NombreExemplaires)</span>
+        }
+        else
+        {
+            <span class="dispo ko"><i class="bi bi-x-circle-fill"></i> Indisponible</span>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public LivreDto Livre { get; set; } = null!;
+}

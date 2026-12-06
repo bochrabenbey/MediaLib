@@ -1,0 +1,236 @@
+﻿@inject MediaLibApi Api
+
+@if (info is not null)
+{
+    <div class="alert alert-success">@info</div>
+}
+@if (erreur is not null)
+{
+    <div class="alert alert-danger">@erreur</div>
+}
+
+@if (edition is not null)
+{
+    <h2 class="h5">@(editId is null ? "Nouveau livre" : "Modifier le livre")</h2>
+
+    <EditForm Model="edition" OnValidSubmit="Enregistrer" class="col-lg-8">
+        <DataAnnotationsValidator />
+
+        <div class="mb-3">
+            <label class="form-label">Titre</label>
+            <InputText class="form-control" @bind-Value="edition.Titre" />
+            <ValidationMessage For="() => edition.Titre" />
+        </div>
+
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label class="form-label">ISBN (10 ou 13 caractères)</label>
+                <InputText class="form-control" @bind-Value="edition.Isbn" />
+                <ValidationMessage For="() => edition.Isbn" />
+            </div>
+            <div class="col-md-3 mb-3">
+                <label class="form-label">Année</label>
+                <InputNumber class="form-control" @bind-Value="edition.AnneePublication" />
+                <ValidationMessage For="() => edition.AnneePublication" />
+            </div>
+            <div class="col-md-3 mb-3">
+                <label class="form-label">Exemplaires</label>
+                <InputNumber class="form-control" @bind-Value="edition.NombreExemplaires" />
+                <ValidationMessage For="() => edition.NombreExemplaires" />
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label class="form-label">Auteur</label>
+                <InputSelect class="form-select" @bind-Value="edition.AuteurId">
+                    <option value="0">— Choisir —</option>
+                    @foreach (var a in auteurs)
+                    {
+                        <option value="@a.Id">@a.Prenom @a.Nom</option>
+                    }
+                </InputSelect>
+                <ValidationMessage For="() => edition.AuteurId" />
+            </div>
+            <div class="col-md-6 mb-3">
+                <label class="form-label">Catégorie</label>
+                <InputSelect class="form-select" @bind-Value="edition.CategorieId">
+                    <option value="0">— Choisir —</option>
+                    @foreach (var c in categories)
+                    {
+                        <option value="@c.Id">@c.Libelle</option>
+                    }
+                </InputSelect>
+                <ValidationMessage For="() => edition.CategorieId" />
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">URL de la couverture (optionnel)</label>
+            <InputText class="form-control" @bind-Value="edition.CouvertureUrl" />
+            <ValidationMessage For="() => edition.CouvertureUrl" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Résumé</label>
+            <InputTextArea class="form-control" rows="4" @bind-Value="edition.Resume" />
+            <ValidationMessage For="() => edition.Resume" />
+        </div>
+
+        <button class="btn btn-primary" disabled="@enCours">Enregistrer</button>
+        <button type="button" class="btn btn-outline-secondary ms-2" @onclick="Annuler">Annuler</button>
+    </EditForm>
+}
+else
+{
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <form class="d-flex gap-2 flex-grow-1" @onsubmit="Rechercher">
+            <input class="form-control" placeholder="Titre ou auteur" @bind="recherche" />
+            <button class="btn btn-outline-primary">Rechercher</button>
+        </form>
+        <button class="btn btn-success" @onclick="Nouveau">+ Nouveau livre</button>
+    </div>
+
+    @if (resultat is null)
+    {
+        <p>Chargement…</p>
+    }
+    else if (resultat.Items.Count == 0)
+    {
+        <div class="alert alert-info">Aucun livre.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr><th>Titre</th><th>Auteur</th><th>Catégorie</th><th>ISBN</th><th>Dispo</th><th></th></tr>
+                </thead>
+                <tbody>
+                @foreach (var l in resultat.Items)
+                {
+                    <tr>
+                        <td>@l.Titre</td>
+                        <td>@l.AuteurNomComplet</td>
+                        <td>@l.CategorieLibelle</td>
+                        <td>@l.Isbn</td>
+                        <td>@l.NombreDisponibles / @l.NombreExemplaires</td>
+                        <td class="text-end text-nowrap">
+                            <button class="btn btn-sm btn-outline-primary" @onclick="() => Modifier(l)">Modifier</button>
+                            <button class="btn btn-sm btn-outline-danger" @onclick="() => aSupprimer = l">Supprimer</button>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+
+        <nav class="d-flex justify-content-center align-items-center gap-3">
+            <button class="btn btn-outline-secondary" disabled="@(page <= 1)" @onclick="Precedent">← Précédent</button>
+            <span>Page @resultat.Page / @Math.Max(1, resultat.TotalPages)</span>
+            <button class="btn btn-outline-secondary" disabled="@(page >= resultat.TotalPages)" @onclick="Suivant">Suivant →</button>
+        </nav>
+    }
+}
+
+<ConfirmDialog Visible="@(aSupprimer is not null)"
+               Titre="Supprimer ce livre ?"
+               Message="@($"« {aSupprimer?.Titre} » sera définitivement supprimé.")"
+               OnConfirm="ConfirmerSuppression"
+               OnCancel="@(() => aSupprimer = null)" />
+
+@code {
+    private PagedResult<LivreDto>? resultat;
+    private List<AuteurDto> auteurs = [];
+    private List<CategorieDto> categories = [];
+
+    private string? recherche;
+    private int page = 1;
+
+    private LivreEditDto? edition;
+    private int? editId;
+    private LivreDto? aSupprimer;
+
+    private string? erreur, info;
+    private bool enCours;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var a = await Api.ListerAuteursAsync();
+        if (a.Ok) auteurs = a.Valeur!;
+        var c = await Api.ListerCategoriesAsync();
+        if (c.Ok) categories = c.Valeur!;
+        await Charger();
+    }
+
+    private async Task Charger()
+    {
+        var r = await Api.ListerLivresAsync(recherche, null, "titre", page, 10);
+        if (r.Ok) resultat = r.Valeur; else erreur = r.Erreur;
+    }
+
+    private async Task Rechercher() { page = 1; await Charger(); }
+    private async Task Precedent() { page--; await Charger(); }
+    private async Task Suivant() { page++; await Charger(); }
+
+    private void Nouveau()
+    {
+        Reset();
+        editId = null;
+        edition = new LivreEditDto();
+    }
+
+    private void Modifier(LivreDto l)
+    {
+        Reset();
+        editId = l.Id;
+        edition = new LivreEditDto
+        {
+            Titre = l.Titre,
+            Isbn = l.Isbn,
+            Resume = l.Resume,
+            AnneePublication = l.AnneePublication,
+            NombreExemplaires = l.NombreExemplaires,
+            CouvertureUrl = l.CouvertureUrl,
+            AuteurId = l.AuteurId,
+            CategorieId = l.CategorieId
+        };
+    }
+
+    private void Annuler() { edition = null; editId = null; erreur = null; }
+
+    private async Task Enregistrer()
+    {
+        enCours = true;
+        erreur = info = null;
+
+        var r = editId is null
+            ? await Api.CreerLivreAsync(edition!)
+            : await Api.ModifierLivreAsync(editId.Value, edition!);
+        enCours = false;
+
+        if (!r.Ok) { erreur = r.Erreur; return; }
+
+        info = editId is null ? "Livre créé." : "Livre modifié.";
+        edition = null;
+        editId = null;
+        await Charger();
+    }
+
+    private async Task ConfirmerSuppression()
+    {
+        var l = aSupprimer;
+        aSupprimer = null;
+        if (l is null) return;
+
+        Reset();
+        var r = await Api.SupprimerLivreAsync(l.Id);
+        if (!r.Ok) { erreur = r.Erreur; return; }
+
+        info = $"« {l.Titre} » supprimé.";
+        if (resultat?.Items.Count == 1 && page > 1) page--;
+        await Charger();
+    }
+
+    private void Reset() { erreur = info = null; }
+}

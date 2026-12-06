@@ -1,0 +1,85 @@
+﻿@inject AuthService Auth
+@inject NavigationManager Nav
+
+<nav class="navbar navbar-expand-lg app-navbar">
+    <div class="container">
+        <a class="navbar-brand" href=""><i class="bi bi-book-half"></i> MediaLib</a>
+
+        <button class="navbar-toggler" type="button" @onclick="() => ouvert = !ouvert" aria-label="Menu">
+            <i class="bi @(ouvert ? "bi-x-lg" : "bi-list")"></i>
+        </button>
+
+        <div class="collapse navbar-collapse @(ouvert ? "show" : "")" @onclick="Fermer">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                <li class="nav-item">
+                    <NavLink class="nav-link" href="" Match="NavLinkMatch.All"><i class="bi bi-house"></i> Accueil</NavLink>
+                </li>
+                <li class="nav-item">
+                    <NavLink class="nav-link" href="catalogue"><i class="bi bi-collection"></i> Catalogue</NavLink>
+                </li>
+
+                <AuthorizeView Roles="Membre,Bibliothecaire,Admin">
+                    <li class="nav-item">
+                        <NavLink class="nav-link" href="mes-emprunts"><i class="bi bi-bookmark-check"></i> Mes emprunts</NavLink>
+                    </li>
+                </AuthorizeView>
+
+                <AuthorizeView Roles="Bibliothecaire,Admin">
+                    <li class="nav-item">
+                        <NavLink class="nav-link" href="gestion"><i class="bi bi-pencil-square"></i> Gestion</NavLink>
+                    </li>
+                    <li class="nav-item">
+                        <NavLink class="nav-link" href="suivi-emprunts"><i class="bi bi-clipboard-data"></i> Suivi des emprunts</NavLink>
+                    </li>
+                </AuthorizeView>
+
+                <AuthorizeView Roles="Admin">
+                    <li class="nav-item">
+                        <NavLink class="nav-link" href="administration"><i class="bi bi-shield-lock"></i> Administration</NavLink>
+                    </li>
+                </AuthorizeView>
+            </ul>
+
+            <ul class="navbar-nav align-items-lg-center gap-lg-2">
+                <AuthorizeView>
+                    <Authorized>
+                        <li class="nav-item">
+                            <NavLink class="nav-link d-flex align-items-center gap-2" href="profil">
+                                <span class="avatar">@Initiale(context.User.Identity?.Name)</span>
+                                <span>@context.User.Identity?.Name</span>
+                            </NavLink>
+                        </li>
+                        <li class="nav-item">
+                            <button class="btn btn-outline-light btn-sm" @onclick="Deconnexion">
+                                <i class="bi bi-box-arrow-right"></i> Déconnexion
+                            </button>
+                        </li>
+                    </Authorized>
+                    <NotAuthorized>
+                        <li class="nav-item">
+                            <NavLink class="nav-link" href="connexion"><i class="bi bi-box-arrow-in-right"></i> Connexion</NavLink>
+                        </li>
+                        <li class="nav-item">
+                            <a class="btn btn-warning btn-sm fw-bold" href="inscription">S'inscrire</a>
+                        </li>
+                    </NotAuthorized>
+                </AuthorizeView>
+            </ul>
+        </div>
+    </div>
+</nav>
+
+@code {
+    private bool ouvert;
+
+    private void Fermer() => ouvert = false;
+
+    private static string Initiale(string? nom) =>
+        string.IsNullOrWhiteSpace(nom) ? "?" : nom.Trim()[0].ToString().ToUpper();
+
+    private async Task Deconnexion()
+    {
+        await Auth.DeconnexionAsync();
+        Nav.NavigateTo("");
+    }
+}

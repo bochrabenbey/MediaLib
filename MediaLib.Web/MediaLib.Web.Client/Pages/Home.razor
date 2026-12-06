@@ -1,0 +1,84 @@
+﻿@page "/"
+@inject MediaLibApi Api
+@inject NavigationManager Nav
+
+<PageTitle>MediaLib</PageTitle>
+
+<section class="hero">
+    <h1>Découvrez, empruntez, lisez.</h1>
+    <p class="mb-4">Toute la médiathèque municipale en ligne : parcourez le catalogue, réservez votre prochain livre et suivez vos retours.</p>
+
+    <form class="hero-search input-group" @onsubmit="Rechercher">
+        <input class="form-control" placeholder="Rechercher un titre ou un auteur…" @bind="terme" />
+        <button class="btn"><i class="bi bi-search"></i> Rechercher</button>
+    </form>
+</section>
+
+<div class="section-title">
+    <h2>Derniers livres ajoutés</h2>
+    <a href="catalogue">Tout voir <i class="bi bi-arrow-right"></i></a>
+</div>
+
+@if (erreur is not null)
+{
+    <div class="alert alert-danger">@erreur</div>
+}
+else if (livres is null)
+{
+    <Loading />
+}
+else
+{
+    <div class="row row-cols-2 row-cols-md-3 row-cols-xl-6 g-3">
+        @foreach (var l in livres)
+        {
+            <div class="col"><BookCard Livre="l" /></div>
+        }
+    </div>
+}
+
+<div class="section-title"><h2>Comment ça marche ?</h2></div>
+
+<div class="row g-3">
+    <div class="col-md-4">
+        <div class="card feature">
+            <div class="icon"><i class="bi bi-calendar-check"></i></div>
+            <h3>21 jours par emprunt</h3>
+            <p>Gardez vos livres trois semaines, le temps de les savourer.</p>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card feature">
+            <div class="icon"><i class="bi bi-stack"></i></div>
+            <h3>5 emprunts simultanés</h3>
+            <p>Empruntez jusqu'à cinq livres en même temps avec votre compte.</p>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card feature">
+            <div class="icon"><i class="bi bi-person-check"></i></div>
+            <h3>Un compte, tout simple</h3>
+            <p>Inscrivez-vous gratuitement pour emprunter et suivre votre historique.</p>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<LivreDto>? livres;
+    private string? erreur;
+    private string? terme;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var r = await Api.ListerLivresAsync(null, null, "recent", 1, 6);
+        if (r.Ok) livres = r.Valeur!.Items; else erreur = r.Erreur;
+    }
+
+    private void Rechercher()
+    {
+        var url = string.IsNullOrWhiteSpace(terme)
+            ? "catalogue"
+            : $"catalogue?recherche={Uri.EscapeDataString(terme.Trim())}";
+        Nav.NavigateTo(url);
+    }
+}

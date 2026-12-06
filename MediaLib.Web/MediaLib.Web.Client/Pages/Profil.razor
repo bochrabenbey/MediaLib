@@ -1,0 +1,78 @@
+﻿@page "/profil"
+@attribute [Authorize]
+@inject MediaLibApi Api
+
+<PageTitle>Mon profil</PageTitle>
+<h1>Mon profil</h1>
+
+@if (erreur is not null)
+{
+    <div class="alert alert-danger">@erreur</div>
+}
+
+@if (profil is null && erreur is null)
+{
+    <p>Chargement…</p>
+}
+else if (profil is not null)
+{
+    <dl class="row">
+        <dt class="col-sm-3">E-mail</dt><dd class="col-sm-9">@profil.Email</dd>
+        <dt class="col-sm-3">Inscrit le</dt><dd class="col-sm-9">@profil.DateInscription.ToLocalTime().ToString("dd/MM/yyyy")</dd>
+        <dt class="col-sm-3">Rôle</dt><dd class="col-sm-9">@string.Join(", ", profil.Roles)</dd>
+    </dl>
+
+    <h2 class="h5 mt-4">Modifier mes informations</h2>
+
+    @if (succes)
+    {
+        <div class="alert alert-success">Profil mis à jour.</div>
+    }
+
+    <EditForm Model="model" OnValidSubmit="Enregistrer" class="col-md-6">
+        <DataAnnotationsValidator />
+
+        <div class="mb-3">
+            <label class="form-label">Prénom</label>
+            <InputText class="form-control" @bind-Value="model.Prenom" />
+            <ValidationMessage For="() => model.Prenom" />
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Nom</label>
+            <InputText class="form-control" @bind-Value="model.Nom" />
+            <ValidationMessage For="() => model.Nom" />
+        </div>
+
+        <button class="btn btn-primary" disabled="@enCours">Enregistrer</button>
+    </EditForm>
+}
+
+@code {
+    private ProfilDto? profil;
+    private readonly ModifierProfilDto model = new();
+    private string? erreur;
+    private bool succes, enCours;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var r = await Api.MoiAsync();
+        if (!r.Ok) { erreur = r.Erreur; return; }
+
+        profil = r.Valeur;
+        model.Nom = profil!.Nom;
+        model.Prenom = profil.Prenom;
+    }
+
+    private async Task Enregistrer()
+    {
+        enCours = true;
+        succes = false;
+        erreur = null;
+
+        var r = await Api.ModifierProfilAsync(model);
+        enCours = false;
+
+        if (r.Ok) { profil = r.Valeur; succes = true; }
+        else erreur = r.Erreur;
+    }
+}

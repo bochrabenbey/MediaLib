@@ -1,0 +1,34 @@
+﻿@page "/gestion"
+@attribute [Authorize(Roles = "Bibliothecaire,Admin")]
+
+<PageTitle>Gestion du catalogue</PageTitle>
+<h1>Gestion du catalogue</h1>
+
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item">
+        <button class="nav-link @(onglet == "livres" ? "active" : "")" @onclick='() => onglet = "livres"'>Livres</button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link @(onglet == "auteurs" ? "active" : "")" @onclick='() => onglet = "auteurs"'>Auteurs</button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link @(onglet == "categories" ? "active" : "")" @onclick='() => onglet = "categories"'>Catégories</button>
+    </li>
+</ul>
+
+@if (onglet == "livres")
+{
+    <GestionLivres />
+}
+else if (onglet == "auteurs")
+{
+    <GestionAuteurs />
+}
+else
+{
+    <GestionCategories />
+}
+
+@code {
+    private string onglet = "livres";
+}

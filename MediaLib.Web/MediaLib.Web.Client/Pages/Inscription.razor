@@ -1,0 +1,85 @@
+﻿@page "/inscription"
+@inject MediaLibApi Api
+@inject NavigationManager Nav
+
+<PageTitle>Inscription</PageTitle>
+
+<div class="row justify-content-center mt-3">
+    <div class="col-md-8 col-lg-6">
+        <div class="card auth-card">
+            <div class="auth-icon"><i class="bi bi-person-plus"></i></div>
+            <h1 class="h3 text-center mb-1">Créer un compte</h1>
+            <p class="text-center text-muted mb-4">Rejoignez MediaLib pour emprunter des livres</p>
+
+            @if (erreur is not null)
+            {
+                <div class="alert alert-danger"><i class="bi bi-exclamation-circle"></i> @erreur</div>
+            }
+
+            <EditForm Model="model" OnValidSubmit="Valider">
+                <DataAnnotationsValidator />
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Prénom</label>
+                        <InputText class="form-control" @bind-Value="model.Prenom" />
+                        <ValidationMessage For="() => model.Prenom" />
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Nom</label>
+                        <InputText class="form-control" @bind-Value="model.Nom" />
+                        <ValidationMessage For="() => model.Nom" />
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">E-mail</label>
+                    <InputText class="form-control" placeholder="vous@exemple.com" @bind-Value="model.Email" />
+                    <ValidationMessage For="() => model.Email" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Mot de passe</label>
+                    <InputText type="password" class="form-control" @bind-Value="model.MotDePasse" />
+                    <div class="form-text">8 caractères minimum, avec une majuscule, une minuscule et un chiffre.</div>
+                    <ValidationMessage For="() => model.MotDePasse" />
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label">Confirmation</label>
+                    <InputText type="password" class="form-control" @bind-Value="model.ConfirmationMotDePasse" />
+                    <ValidationMessage For="() => model.ConfirmationMotDePasse" />
+                </div>
+
+                <button class="btn btn-primary w-100 py-2" disabled="@enCours">
+                    @(enCours ? "Création…" : "S'inscrire")
+                </button>
+            </EditForm>
+
+            <p class="text-center mt-4 mb-0 text-muted">Déjà un compte ? <a href="connexion">Se connecter</a></p>
+        </div>
+    </div>
+</div>
+
+@code {
+    private readonly InscriptionDto model = new();
+    private string? erreur;
+    private bool enCours;
+
+    private async Task Valider()
+    {
+        enCours = true;
+        erreur = null;
+
+        var r = await Api.InscriptionAsync(model);
+        enCours = false;
+
+        if (!r.Ok)
+        {
+            erreur = r.Erreur;
+            return;
+        }
+
+        Nav.NavigateTo("connexion");
+    }
+}

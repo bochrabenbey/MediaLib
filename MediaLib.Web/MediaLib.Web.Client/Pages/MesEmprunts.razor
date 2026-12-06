@@ -1,0 +1,98 @@
+﻿@page "/mes-emprunts"
+@attribute [Authorize(Roles = "Membre,Bibliothecaire,Admin")]
+@inject MediaLibApi Api
+
+<PageTitle>Mes emprunts</PageTitle>
+<h1>Mes emprunts</h1>
+
+@if (erreur is not null)
+{
+    <div class="alert alert-danger">@erreur</div>
+}
+else if (emprunts is null)
+{
+    <p>Chargement…</p>
+}
+else
+{
+    var enCours = emprunts.Where(e => e.EnCours).ToList();
+    var historique = emprunts.Where(e => !e.EnCours).ToList();
+
+    <h2 class="h4 mt-4">En cours (@enCours.Count / 5)</h2>
+
+    @if (enCours.Count == 0)
+    {
+        <p class="text-muted">Aucun emprunt en cours. <a href="catalogue">Parcourir le catalogue</a></p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr><th>Livre</th><th>Emprunté le</th><th>À rendre avant le</th><th>Statut</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var e in enCours)
+                {
+                    <tr class="@(e.EnRetard ? "table-danger" : "")">
+                        <td><a href="livres/@e.LivreId">@e.LivreTitre</a></td>
+                        <td>@e.DateEmprunt.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                        <td>@e.DateRetourPrevue.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                        <td>
+                            @if (e.EnRetard)
+                            {
+                                <span class="badge bg-danger">En retard de @JoursRetard(e) jour(s)</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success">Dans les temps</span>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    <h2 class="h4 mt-4">Historique</h2>
+
+    @if (historique.Count == 0)
+    {
+        <p class="text-muted">Aucun livre rendu pour le moment.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr><th>Livre</th><th>Emprunté le</th><th>Rendu le</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var e in historique)
+                {
+                    <tr>
+                        <td><a href="livres/@e.LivreId">@e.LivreTitre</a></td>
+                        <td>@e.DateEmprunt.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                        <td>@e.DateRetourEffective?.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@code {
+    private List<EmpruntDto>? emprunts;
+    private string? erreur;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var r = await Api.MesEmpruntsAsync();
+        if (r.Ok) emprunts = r.Valeur; else erreur = r.Erreur;
+    }
+
+    private static int JoursRetard(EmpruntDto e) =>
+        Math.Max(1, (int)(DateTime.UtcNow - e.DateRetourPrevue).TotalDays);
+}

@@ -1,0 +1,21 @@
+﻿@if (!string.IsNullOrWhiteSpace(Livre.CouvertureUrl))
+{
+    <div class="cover @Class">
+        <img src="@Livre.CouvertureUrl" alt="Couverture de @Livre.Titre" loading="lazy" />
+    </div>
+}
+else
+{
+    <div class="cover cover-gen @Class" style="--h:@Teinte">
+        <i class="bi bi-book"></i>
+        <span>@Livre.Titre</span>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public LivreDto Livre { get; set; } = null!;
+    [Parameter] public string? Class { get; set; }
+
+    // Couleur stable calculée à partir du titre
+    private int Teinte => Livre.Titre.Sum(c => (int)c) % 360;
+}

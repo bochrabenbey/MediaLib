@@ -1,0 +1,115 @@
+﻿@page "/suivi-emprunts"
+@attribute [Authorize(Roles = "Bibliothecaire,Admin")]
+@inject MediaLibApi Api
+
+<PageTitle>Suivi des emprunts</PageTitle>
+<h1>Suivi des emprunts</h1>
+
+<div class="form-check form-switch mb-3">
+    <input class="form-check-input" type="checkbox" id="retard" @bind="enRetard" @bind:after="Filtrer" />
+    <label class="form-check-label" for="retard">Afficher uniquement les emprunts en retard</label>
+</div>
+
+@if (info is not null)
+{
+    <div class="alert alert-success">@info</div>
+}
+@if (erreur is not null)
+{
+    <div class="alert alert-danger">@erreur</div>
+}
+
+@if (resultat is null)
+{
+    <p>Chargement…</p>
+}
+else if (resultat.Items.Count == 0)
+{
+    <div class="alert alert-info">Aucun emprunt à afficher.</div>
+}
+else
+{
+    <p class="text-muted">@resultat.TotalCount emprunt(s)</p>
+
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr><th>Livre</th><th>Membre</th><th>Emprunté le</th><th>À rendre le</th><th>Statut</th><th></th></tr>
+            </thead>
+            <tbody>
+            @foreach (var e in resultat.Items)
+            {
+                <tr class="@(e.EnRetard ? "table-danger" : "")">
+                    <td><a href="livres/@e.LivreId">@e.LivreTitre</a></td>
+                    <td>@e.UtilisateurNomComplet<br /><small class="text-muted">@e.UtilisateurEmail</small></td>
+                    <td>@e.DateEmprunt.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                    <td>@e.DateRetourPrevue.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                    <td>
+                        @if (!e.EnCours)
+                        {
+                            <span class="badge bg-secondary">Rendu le @e.DateRetourEffective?.ToLocalTime().ToString("dd/MM/yyyy")</span>
+                        }
+                        else if (e.EnRetard)
+                        {
+                            <span class="badge bg-danger">En retard</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-success">En cours</span>
+                        }
+                    </td>
+                    <td class="text-end">
+                        @if (e.EnCours)
+                        {
+                            <button class="btn btn-sm btn-primary"
+                                    disabled="@(enTraitement == e.Id)"
+                                    @onclick="() => Retourner(e)">Retour</button>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+
+    <nav class="d-flex justify-content-center align-items-center gap-3">
+        <button class="btn btn-outline-secondary" disabled="@(page <= 1)" @onclick="Precedent">← Précédent</button>
+        <span>Page @resultat.Page / @Math.Max(1, resultat.TotalPages)</span>
+        <button class="btn btn-outline-secondary" disabled="@(page >= resultat.TotalPages)" @onclick="Suivant">Suivant →</button>
+    </nav>
+}
+
+@code {
+    private PagedResult<EmpruntDto>? resultat;
+    private bool enRetard;
+    private int page = 1;
+    private int? enTraitement;
+    private string? erreur, info;
+
+    protected override async Task OnInitializedAsync() => await Charger();
+
+    private async Task Charger()
+    {
+        var r = await Api.ListerEmpruntsAsync(enRetard, page);
+        if (r.Ok) resultat = r.Valeur; else erreur = r.Erreur;
+    }
+
+    private async Task Filtrer() { page = 1; erreur = info = null; await Charger(); }
+    private async Task Precedent() { page--; await Charger(); }
+    private async Task Suivant() { page++; await Charger(); }
+
+    private async Task Retourner(EmpruntDto e)
+    {
+        enTraitement = e.Id;
+        erreur = info = null;
+
+        var r = await Api.RetournerAsync(e.Id);
+        enTraitement = null;
+
+        if (!r.Ok) { erreur = r.Erreur; return; }
+
+        info = $"Retour enregistré : « {e.LivreTitre} ».";
+        if (resultat?.Items.Count == 1 && page > 1) page--;
+        await Charger();
+    }
+}

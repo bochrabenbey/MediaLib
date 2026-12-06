@@ -1,0 +1,17 @@
+﻿@inherits LayoutComponentBase
+
+<NavMenu />
+
+<main class="app-main container">
+    @Body
+</main>
+
+<footer class="app-footer">
+    <i class="bi bi-book-half"></i> MediaLib · Médiathèque municipale · © @DateTime.Now.Year
+</footer>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Une erreur est survenue.
+    <a href="." class="reload">Recharger</a>
+    <span class="dismiss">🗙</span>
+</div>

@@ -1,0 +1,110 @@
+﻿@page "/catalogue"
+@inject MediaLibApi Api
+
+<PageTitle>Catalogue</PageTitle>
+<h1><i class="bi bi-collection text-primary"></i> Catalogue</h1>
+
+<div class="card filters">
+    <form class="row g-2" @onsubmit="Rechercher">
+        <div class="col-lg-5">
+            <div class="input-group">
+                <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                <input class="form-control" placeholder="Titre ou auteur" @bind="recherche" />
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6">
+            <select class="form-select" @bind="categorieId" @bind:after="Rechercher">
+                <option value="">Toutes les catégories</option>
+                @foreach (var c in categories)
+                {
+                    <option value="@c.Id">@c.Libelle</option>
+                }
+            </select>
+        </div>
+        <div class="col-lg-3 col-md-6">
+            <select class="form-select" @bind="tri" @bind:after="Rechercher">
+                <option value="titre">Titre (A → Z)</option>
+                <option value="titre_desc">Titre (Z → A)</option>
+                <option value="auteur">Auteur</option>
+                <option value="annee">Année (anciens d'abord)</option>
+                <option value="annee_desc">Année (récents d'abord)</option>
+            </select>
+        </div>
+        <div class="col-lg-1 d-grid">
+            <button class="btn btn-primary">OK</button>
+        </div>
+    </form>
+</div>
+
+@if (erreur is not null)
+{
+    <div class="alert alert-danger">@erreur</div>
+}
+else if (resultat is null)
+{
+    <Loading />
+}
+else if (resultat.Items.Count == 0)
+{
+    <div class="alert alert-info"><i class="bi bi-info-circle"></i> Aucun livre ne correspond à votre recherche.</div>
+}
+else
+{
+    <p class="text-muted mb-3">@resultat.TotalCount livre(s) trouvé(s)</p>
+
+    <div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-3">
+        @foreach (var l in resultat.Items)
+        {
+            <div class="col"><BookCard Livre="l" /></div>
+        }
+    </div>
+
+    <nav class="pagination-bar">
+        <button class="btn btn-outline-secondary btn-sm" disabled="@(page <= 1)" @onclick="Precedent">
+            <i class="bi bi-chevron-left"></i> Précédent
+        </button>
+        <span>Page @resultat.Page / @Math.Max(1, resultat.TotalPages)</span>
+        <button class="btn btn-outline-secondary btn-sm" disabled="@(page >= resultat.TotalPages)" @onclick="Suivant">
+            Suivant <i class="bi bi-chevron-right"></i>
+        </button>
+    </nav>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "recherche")]
+    public string? RechercheInitiale { get; set; }
+
+    private List<CategorieDto> categories = [];
+    private PagedResult<LivreDto>? resultat;
+    private string? erreur;
+
+    private string? recherche;
+    private int? categorieId;
+    private string tri = "titre";
+    private int page = 1;
+
+    protected override async Task OnInitializedAsync()
+    {
+        recherche = RechercheInitiale;
+
+        var cats = await Api.ListerCategoriesAsync();
+        if (cats.Ok) categories = cats.Valeur!;
+        await Charger();
+    }
+
+    private async Task Rechercher()
+    {
+        page = 1;
+        await Charger();
+    }
+
+    private async Task Precedent() { page--; await Charger(); }
+    private async Task Suivant() { page++; await Charger(); }
+
+    private async Task Charger()
+    {
+        erreur = null;
+        var r = await Api.ListerLivresAsync(recherche, categorieId, tri, page, 8);
+        if (r.Ok) resultat = r.Valeur; else erreur = r.Erreur;
+    }
+}

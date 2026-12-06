@@ -1,0 +1,76 @@
+﻿@page "/connexion"
+@inject AuthService Auth
+@inject NavigationManager Nav
+
+<PageTitle>Connexion</PageTitle>
+
+<div class="row justify-content-center mt-3">
+    <div class="col-md-6 col-lg-5">
+        <div class="card auth-card">
+            <div class="auth-icon"><i class="bi bi-person"></i></div>
+            <h1 class="h3 text-center mb-1">Bon retour !</h1>
+            <p class="text-center text-muted mb-4">Connectez-vous à votre compte MediaLib</p>
+
+            @if (!string.IsNullOrEmpty(erreur))
+            {
+                <div class="alert alert-danger"><i class="bi bi-exclamation-circle"></i> @erreur</div>
+            }
+
+            <EditForm Model="model" OnValidSubmit="Valider">
+                <DataAnnotationsValidator />
+
+                <div class="mb-3">
+                    <label class="form-label">E-mail</label>
+                    <InputText class="form-control" placeholder="vous@exemple.com" @bind-Value="model.Email" />
+                    <ValidationMessage For="() => model.Email" />
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label">Mot de passe</label>
+                    <InputText type="password" class="form-control" @bind-Value="model.MotDePasse" />
+                    <ValidationMessage For="() => model.MotDePasse" />
+                </div>
+
+                <button class="btn btn-primary w-100 py-2" disabled="@enCours">
+                    @(enCours ? "Connexion…" : "Se connecter")
+                </button>
+            </EditForm>
+
+            <p class="text-center mt-4 mb-0 text-muted">Pas de compte ? <a href="inscription">S'inscrire</a></p>
+        </div>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnUrl { get; set; }
+
+    private readonly ConnexionDto model = new();
+    private string? erreur;
+    private bool enCours;
+
+    private async Task Valider()
+    {
+        enCours = true;
+        erreur = null;
+
+        var (ok, message) = await Auth.ConnexionAsync(model);
+        enCours = false;
+
+        if (!ok)
+        {
+            erreur = message;
+            return;
+        }
+
+        Nav.NavigateTo(CibleSure(ReturnUrl));
+    }
+
+    // Évite une redirection ouverte (ex. returnUrl=https://site-malveillant.com)
+    private static string CibleSure(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url) || url.Contains("://") || url.StartsWith("//"))
+            return "/";
+        return "/" + url.TrimStart('/');
+    }
+}

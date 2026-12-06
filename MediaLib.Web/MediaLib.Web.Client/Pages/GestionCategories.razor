@@ -1,0 +1,123 @@
+﻿@inject MediaLibApi Api
+
+@if (info is not null)
+{
+    <div class="alert alert-success">@info</div>
+}
+@if (erreur is not null)
+{
+    <div class="alert alert-danger">@erreur</div>
+}
+
+@if (edition is not null)
+{
+    <h2 class="h5">@(editId is null ? "Nouvelle catégorie" : "Modifier la catégorie")</h2>
+
+    <EditForm Model="edition" OnValidSubmit="Enregistrer" class="col-lg-5">
+        <DataAnnotationsValidator />
+
+        <div class="mb-3">
+            <label class="form-label">Libellé</label>
+            <InputText class="form-control" @bind-Value="edition.Libelle" />
+            <ValidationMessage For="() => edition.Libelle" />
+        </div>
+
+        <button class="btn btn-primary" disabled="@enCours">Enregistrer</button>
+        <button type="button" class="btn btn-outline-secondary ms-2" @onclick="Annuler">Annuler</button>
+    </EditForm>
+}
+else
+{
+    <button class="btn btn-success mb-3" @onclick="Nouveau">+ Nouvelle catégorie</button>
+
+    @if (categories is null)
+    {
+        <p>Chargement…</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead><tr><th>Libellé</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var c in categories)
+                {
+                    <tr>
+                        <td>@c.Libelle</td>
+                        <td class="text-end text-nowrap">
+                            <button class="btn btn-sm btn-outline-primary" @onclick="() => Modifier(c)">Modifier</button>
+                            <button class="btn btn-sm btn-outline-danger" @onclick="() => aSupprimer = c">Supprimer</button>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+<ConfirmDialog Visible="@(aSupprimer is not null)"
+               Titre="Supprimer cette catégorie ?"
+               Message="@($"« {aSupprimer?.Libelle} » sera supprimée (refusé si elle a des livres).")"
+               OnConfirm="ConfirmerSuppression"
+               OnCancel="@(() => aSupprimer = null)" />
+
+@code {
+    private List<CategorieDto>? categories;
+    private CategorieEditDto? edition;
+    private int? editId;
+    private CategorieDto? aSupprimer;
+    private string? erreur, info;
+    private bool enCours;
+
+    protected override async Task OnInitializedAsync() => await Charger();
+
+    private async Task Charger()
+    {
+        var r = await Api.ListerCategoriesAsync();
+        if (r.Ok) categories = r.Valeur; else erreur = r.Erreur;
+    }
+
+    private void Nouveau() { erreur = info = null; editId = null; edition = new CategorieEditDto(); }
+
+    private void Modifier(CategorieDto c)
+    {
+        erreur = info = null;
+        editId = c.Id;
+        edition = new CategorieEditDto { Libelle = c.Libelle };
+    }
+
+    private void Annuler() { edition = null; editId = null; erreur = null; }
+
+    private async Task Enregistrer()
+    {
+        enCours = true;
+        erreur = info = null;
+
+        var r = editId is null
+            ? await Api.CreerCategorieAsync(edition!)
+            : await Api.ModifierCategorieAsync(editId.Value, edition!);
+        enCours = false;
+
+        if (!r.Ok) { erreur = r.Erreur; return; }
+
+        info = editId is null ? "Catégorie créée." : "Catégorie modifiée.";
+        edition = null;
+        editId = null;
+        await Charger();
+    }
+
+    private async Task ConfirmerSuppression()
+    {
+        var c = aSupprimer;
+        aSupprimer = null;
+        if (c is null) return;
+
+        erreur = info = null;
+        var r = await Api.SupprimerCategorieAsync(c.Id);
+        if (!r.Ok) { erreur = r.Erreur; return; }
+
+        info = $"« {c.Libelle} » supprimée.";
+        await Charger();
+    }
+}

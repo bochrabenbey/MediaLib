@@ -1,0 +1,120 @@
+﻿@page "/livres/{Id:int}"
+@inject MediaLibApi Api
+
+<PageTitle>@(livre?.Titre ?? "Livre")</PageTitle>
+
+<a href="catalogue" class="d-inline-block mb-3"><i class="bi bi-arrow-left"></i> Retour au catalogue</a>
+
+@if (erreur is not null)
+{
+    <div class="alert alert-danger">@erreur</div>
+}
+else if (livre is null)
+{
+    <Loading />
+}
+else
+{
+    <div class="row g-4">
+        <div class="col-md-4 col-lg-3">
+            <BookCover Livre="livre" Class="rounded-cover" />
+        </div>
+
+        <div class="col-md-8 col-lg-9">
+            <span class="tag">@livre.CategorieLibelle</span>
+            <h1 class="mt-2 mb-1">@livre.Titre</h1>
+            <p class="lead text-muted">par @livre.AuteurNomComplet</p>
+
+            <div class="mb-3">
+                @if (livre.NombreDisponibles > 0)
+                {
+                    <span class="badge bg-success fs-6"><i class="bi bi-check-circle"></i> @livre.NombreDisponibles disponible(s) sur @livre.NombreExemplaires</span>
+                }
+                else
+                {
+                    <span class="badge bg-danger fs-6"><i class="bi bi-x-circle"></i> Aucun exemplaire disponible (@livre.NombreExemplaires au total)</span>
+                }
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(livre.Resume))
+            {
+                <h2 class="h5">Résumé</h2>
+                <p>@livre.Resume</p>
+            }
+
+            <div class="card p-3 mb-3">
+                <dl class="row detail-info mb-0">
+                    <dt class="col-sm-3">Année</dt><dd class="col-sm-9">@livre.AnneePublication</dd>
+                    <dt class="col-sm-3">ISBN</dt><dd class="col-sm-9">@livre.Isbn</dd>
+                    <dt class="col-sm-3">Catégorie</dt><dd class="col-sm-9 mb-0">@livre.CategorieLibelle</dd>
+                </dl>
+            </div>
+
+            @if (message is not null)
+            {
+                <div class="alert @(messageOk ? "alert-success" : "alert-danger")">
+                    <i class="bi @(messageOk ? "bi-check-circle" : "bi-exclamation-circle")"></i> @message
+                </div>
+            }
+
+            <AuthorizeView Roles="Membre,Bibliothecaire,Admin">
+                <Authorized>
+                    <button class="btn btn-primary btn-lg"
+                            disabled="@(livre.NombreDisponibles == 0 || enCours)"
+                            @onclick="Emprunter">
+                        <i class="bi bi-bookmark-plus"></i> @(enCours ? "Traitement…" : "Emprunter ce livre")
+                    </button>
+                </Authorized>
+                <NotAuthorized>
+                    <a class="btn btn-outline-primary btn-lg" href="connexion?returnUrl=@Uri.EscapeDataString($"livres/{Id}")">
+                        <i class="bi bi-box-arrow-in-right"></i> Connectez-vous pour emprunter
+                    </a>
+                </NotAuthorized>
+            </AuthorizeView>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private LivreDto? livre;
+    private string? erreur;
+    private string? message;
+    private bool messageOk;
+    private bool enCours;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        livre = null;
+        erreur = null;
+        message = null;
+        await Charger();
+    }
+
+    private async Task Charger()
+    {
+        var r = await Api.GetLivreAsync(Id);
+        if (r.Ok) livre = r.Valeur; else erreur = r.Erreur;
+    }
+
+    private async Task Emprunter()
+    {
+        enCours = true;
+        message = null;
+
+        var r = await Api.EmprunterAsync(Id);
+        enCours = false;
+        messageOk = r.Ok;
+
+        if (r.Ok)
+        {
+            message = $"Emprunt enregistré. À rendre avant le {r.Valeur!.DateRetourPrevue.ToLocalTime():dd/MM/yyyy}.";
+            await Charger();
+        }
+        else
+        {
+            message = r.Erreur;
+        }
+    }
+}
